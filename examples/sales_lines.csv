@@ -1,0 +1,5 @@
+entity,invoice_id,sku,qty,net_sales_eur,landed_freight_eur
+Iberia-Primavera,FT-2026-1001,SKU-A100,10,1250.00,45.00
+Iberia-Primavera,FT-2026-1002,sku_b200,5,420.00,15.00
+DACH-SAP,INV-88210,SKU-C300,20,980.00,110.00
+UK-NetSuite,NS-4491,SKU-MISSING,4,600.00,20.00

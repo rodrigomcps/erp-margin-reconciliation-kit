@@ -1,0 +1,5 @@
+customer,invoice_id,amount_eur,due_date,historical_lag_days,disputed
+Account Alpha,FT-901,18500.00,2026-12-28,4,false
+Account Beta,FT-902,12400.00,2027-01-10,25,false
+Account Gamma,FT-903,9200.00,2027-01-18,3,true
+Account Delta,FT-899,6400.00,2026-12-01,5,false
