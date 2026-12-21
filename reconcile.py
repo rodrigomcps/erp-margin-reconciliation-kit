@@ -19,7 +19,7 @@ from collections import defaultdict
 from dataclasses import dataclass, asdict
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Iterable
+from math import isfinite
 
 
 @dataclass(frozen=True)
@@ -38,15 +38,28 @@ class ReconciledLine:
 
 
 def normalize_sku(raw: str) -> str:
-    return "".join(ch for ch in raw.strip().upper() if ch.isalnum())
+    sku = "".join(ch for ch in raw.strip().upper() if ch.isalnum())
+    if not sku:
+        raise ValueError("SKU must contain a letter or digit")
+    return sku
 
 
 def load_costs(path: Path) -> dict[str, float]:
     costs: dict[str, float] = {}
     with path.open(newline="", encoding="utf-8") as f:
-        for row in csv.DictReader(f):
+        first_row: dict[str, int] = {}
+        for number, row in enumerate(csv.DictReader(f), start=2):
             sku = normalize_sku(row["sku"])
-            costs[sku] = float(row["unit_cost_eur"])
+            cost = float(row["unit_cost_eur"])
+            if not isfinite(cost):
+                raise ValueError(f"Invalid cost for {sku} on row {number}")
+            if sku in costs and costs[sku] != cost:
+                raise ValueError(
+                    f"Conflicting unit costs for normalised SKU {sku} "
+                    f"on rows {first_row[sku]} and {number}. Resolve before reconciling."
+                )
+            first_row.setdefault(sku, number)
+            costs[sku] = cost
     return costs
 
 
@@ -154,7 +167,10 @@ def main() -> None:
     p2.add_argument("--as-of", type=str, default=None)
     args = ap.parse_args()
     if args.cmd == "reconcile":
-        out = reconcile_sales(args.sales, args.costs, args.min_margin_pct)
+        try:
+            out = reconcile_sales(args.sales, args.costs, args.min_margin_pct)
+        except ValueError as error:
+            ap.error(str(error))
     else:
         out = forecast_13_week_cash(args.ar, date.fromisoformat(args.as_of) if args.as_of else None)
     print(json.dumps(out, indent=2))

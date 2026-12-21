@@ -1,4 +1,5 @@
 import unittest
+from tempfile import TemporaryDirectory
 from datetime import date
 from pathlib import Path
 import sys
@@ -8,6 +9,28 @@ from reconcile import reconcile_sales, forecast_13_week_cash
 EX = Path(__file__).resolve().parents[1] / "examples"
 
 class TestReconcile(unittest.TestCase):
+    def run_costs(self, rows, sku="X-10"):
+        with TemporaryDirectory() as folder:
+            sales = Path(folder) / "sales.csv"
+            costs = Path(folder) / "costs.csv"
+            sales.write_text(f"entity,invoice_id,sku,qty,net_sales_eur\nA,1,{sku},1,100\n")
+            costs.write_text("sku,unit_cost_eur\n" + rows + "\n")
+            return reconcile_sales(sales, costs)
+
+    def test_conflicting_costs_never_produce_a_margin(self):
+        for rows in ("X-10,30\nX10,80", "X10,80\nX-10,30", "X10,30\nX10,80"):
+            with self.subTest(rows=rows), self.assertRaisesRegex(ValueError, "X10 on rows 2 and 3"):
+                self.run_costs(rows)
+
+    def test_same_cost_aliases_are_allowed(self):
+        report = self.run_costs("x_10,30.00\nX10,30")
+        self.assertEqual(report["summary"]["reconciled_gross_margin_eur"], 70)
+
+    def test_empty_keys_and_non_finite_costs_are_rejected(self):
+        for rows, sku in (("---,30", "X10"), ("X10,30", "  "), ("X10,nan", "X10"), ("X10,inf", "X10")):
+            with self.subTest(rows=rows, sku=sku), self.assertRaises(ValueError):
+                self.run_costs(rows, sku)
+
     def test_margin_reconciliation_flags_all_exception_classes(self):
         res = reconcile_sales(EX / "sales_lines.csv", EX / "supplier_costs.csv", min_margin_pct=5.0)
         self.assertEqual(res["summary"]["total_lines"], 4)
